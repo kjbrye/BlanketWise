@@ -11,17 +11,46 @@ const recLabels = { none: "None", sheet: "Sheet", light: "Light", medium: "Med",
 
 export default function Dashboard({
   horses, activeHorseId, setActiveHorseId,
-  blankets, liners = [], currentBlanketId, setCurrentBlanketId,
+  blankets, liners = [], onSetHorseBlanket,
   weather, forecast = [], settings, location,
   weatherLoading, weatherError, lastUpdated, onRefresh, onLocationClick,
   horsesLoading = false, blanketsLoading = false
 }) {
   const activeHorse = horses.find(h => h.id === activeHorseId) || horses[0];
 
+  // Blanket the active horse is wearing (none = not wearing a blanket)
+  const currentBlanket = activeHorse && blankets.find(b => b.currentlyOnHorseId === activeHorse.id);
+  const currentBlanketId = currentBlanket?.id ?? null;
+  const setCurrentBlanketId = (blanketId) => onSetHorseBlanket(activeHorse.id, blanketId);
+
+  // Name of another horse wearing this blanket, if any
+  const getOtherWearer = (blanket) =>
+    blanket?.currentlyOnHorseId && blanket.currentlyOnHorseId !== activeHorse?.id
+      ? horses.find(h => h.id === blanket.currentlyOnHorseId)?.name
+      : undefined;
+
+  // Show the first few blankets, always including the one being worn
+  const firstBlankets = blankets.slice(0, 3);
+  const shownBlankets = currentBlanket && !firstBlankets.includes(currentBlanket)
+    ? [currentBlanket, ...blankets.slice(0, 2)]
+    : firstBlankets;
+
+  // Only suggest blankets that aren't on another horse, unless they all are.
+  // The horse's own blanket goes first so it wins ties.
+  const suggestableBlankets = useMemo(() => {
+    const wornByOther = (b) =>
+      b.currentlyOnHorseId !== activeHorse?.id && horses.some(h => h.id === b.currentlyOnHorseId);
+    const isOwn = (b) => b.currentlyOnHorseId === activeHorse?.id;
+    const free = blankets.filter(b => !wornByOther(b));
+    return free.length > 0
+      ? [...free.filter(isOwn), ...free.filter(b => !isOwn(b))]
+      : blankets;
+  }, [blankets, horses, activeHorse]);
+
   // Memoize expensive recommendation calculations (must be called before conditional returns)
   const recommendation = useMemo(
-    () => activeHorse ? getRecommendation(weather, activeHorse, settings, blankets, liners) : null,
-    [weather, activeHorse, settings, blankets, liners]
+    () => activeHorse ? getRecommendation(weather, activeHorse, settings, suggestableBlankets, liners) : null,
+    [weather, activeHorse, settings, suggestableBlankets, liners]
   );
 
   const schedule = useMemo(
@@ -201,6 +230,7 @@ export default function Dashboard({
               settings={settings}
               currentBlanketId={currentBlanketId}
               setCurrentBlanketId={setCurrentBlanketId}
+              otherWearer={getOtherWearer(recommendation.recommendedBlanket)}
             />
 
             {/* Today's Schedule */}
@@ -263,7 +293,7 @@ export default function Dashboard({
 
             {/* Current Blanket */}
             <div className="bg-white rounded-xl border border-[rgba(139,69,19,0.1)] p-4">
-              <h3 className="text-sm font-medium text-[#5C4033] mb-3">Blanket Inventory</h3>
+              <h3 className="text-sm font-medium text-[#5C4033] mb-3">What {activeHorse.name} is wearing</h3>
               {blanketsLoading ? (
                 <div className="space-y-2 animate-pulse">
                   <div className="h-10 bg-gray-200 rounded" />
@@ -289,7 +319,7 @@ export default function Dashboard({
                       </span>
                     )}
                   </button>
-                  {blankets.slice(0, 3).map(blanket => (
+                  {shownBlankets.map(blanket => (
                     <button
                       key={blanket.id}
                       onClick={() => setCurrentBlanketId(blanket.id)}
@@ -302,7 +332,9 @@ export default function Dashboard({
                       <div className="w-2 h-8 rounded" style={{ backgroundColor: blanket.color }} />
                       <div className="flex-1 min-w-0">
                         <div className="text-sm font-medium text-[#5C4033] truncate">{blanket.name}</div>
-                        <div className="text-xs text-[#6B5344]">{blanket.grams}g</div>
+                        <div className="text-xs text-[#6B5344]">
+                          {blanket.grams}g{getOtherWearer(blanket) && ` • On ${getOtherWearer(blanket)}`}
+                        </div>
                       </div>
                       {blanket.id === currentBlanketId && (
                         <span className="text-[#9CAF88]">

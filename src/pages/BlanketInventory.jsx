@@ -48,7 +48,8 @@ function getWeightCategory(grams) {
 }
 
 // Blanket Card Component
-function BlanketCard({ blanket, pairedLiner, isInUse, onUpdate, onDelete, onToggleInUse }) {
+function BlanketCard({ blanket, pairedLiner, horses, wornBy, onUpdate, onDelete, onWornByChange }) {
+  const isInUse = Boolean(wornBy);
   const [isEditing, setIsEditing] = useState(false);
   const [editName, setEditName] = useState(blanket.name);
   const [editGrams, setEditGrams] = useState(blanket.grams);
@@ -137,7 +138,7 @@ function BlanketCard({ blanket, pairedLiner, isInUse, onUpdate, onDelete, onTogg
               )}
               {isInUse && (
                 <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-[#E89B3C]/20 text-[#E89B3C]">
-                  Currently In Use
+                  On {wornBy.name}
                 </span>
               )}
             </div>
@@ -277,16 +278,21 @@ function BlanketCard({ blanket, pairedLiner, isInUse, onUpdate, onDelete, onTogg
 
       {/* Actions */}
       {!isEditing && (
-        <button
-          onClick={onToggleInUse}
-          className={`w-full py-3 rounded-xl font-semibold transition-colors ${
-            isInUse
-              ? 'bg-[#E89B3C]/20 text-[#E89B3C] border-2 border-[#E89B3C]'
-              : 'bg-[#8B4513] text-white hover:bg-[#5C4033]'
-          }`}
-        >
-          {isInUse ? 'In Use – Tap to Take Off' : 'Mark as In Use'}
-        </button>
+        <label className="flex items-center gap-3">
+          <span className="text-sm font-medium text-[#2C1810] whitespace-nowrap">Worn by</span>
+          <select
+            value={wornBy?.id || ''}
+            onChange={(e) => onWornByChange(e.target.value || null)}
+            className={`flex-1 min-w-0 px-3 py-3 min-h-[44px] rounded-xl font-semibold text-[#5C4033] bg-white border-2 focus:outline-none focus:border-[#D4A84B] ${
+              wornBy ? 'border-[#E89B3C]' : 'border-[rgba(139,69,19,0.3)]'
+            }`}
+          >
+            <option value="">No horse</option>
+            {horses.map(h => (
+              <option key={h.id} value={h.id}>{h.name}</option>
+            ))}
+          </select>
+        </label>
       )}
     </div>
   );
@@ -664,8 +670,8 @@ function AddLinerForm({ onAdd, onCancel }) {
 export default function BlanketInventory({
   blankets,
   liners,
-  currentBlanketId,
-  setCurrentBlanketId,
+  horses,
+  onSetHorseBlanket,
   onAddBlanket,
   onUpdateBlanket,
   onDeleteBlanket,
@@ -720,9 +726,6 @@ export default function BlanketInventory({
             await onUpdateLiner(liner.id, { pairedWithBlanketId: null });
           }
         }
-      }
-      if (currentBlanketId === blanketId) {
-        setCurrentBlanketId(blankets.find(b => b.id !== blanketId)?.id);
       }
       setDeleteBlanketConfirm({ show: false, blanketId: null, blanketName: '' });
     } catch (err) {
@@ -801,7 +804,8 @@ export default function BlanketInventory({
   const totalBlankets = blankets.length;
   const waterproofCount = blankets.filter(b => b.waterproof).length;
   const neckRugCount = blankets.filter(b => b.hasNeckRug).length;
-  const inUseCount = currentBlanketId ? 1 : 0;
+  const getWearer = (blanket) => horses.find(h => h.id === blanket.currentlyOnHorseId);
+  const inUseCount = blankets.filter(getWearer).length;
   const totalLiners = liners?.length || 0;
   const pairedLiners = liners?.filter(l => l.pairedWithBlanketId !== null).length || 0;
 
@@ -893,10 +897,13 @@ export default function BlanketInventory({
             key={blanket.id}
             blanket={blanket}
             pairedLiner={liners?.find(l => l.pairedWithBlanketId === blanket.id)}
-            isInUse={blanket.id === currentBlanketId}
+            horses={horses}
+            wornBy={getWearer(blanket)}
             onUpdate={(updates) => handleUpdateBlanket(blanket.id, updates)}
             onDelete={() => handleDeleteBlanket(blanket.id)}
-            onToggleInUse={() => setCurrentBlanketId(blanket.id === currentBlanketId ? null : blanket.id)}
+            onWornByChange={(horseId) => horseId
+              ? onSetHorseBlanket(horseId, blanket.id)
+              : onSetHorseBlanket(blanket.currentlyOnHorseId, null)}
           />
         ))}
       </div>

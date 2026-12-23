@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { Check } from 'lucide-react';
 import { BlanketIcon } from '../icons';
 
-export default memo(function RecommendationCard({ recommendation, horse, settings, currentBlanketId, setCurrentBlanketId }) {
+export default memo(function RecommendationCard({ recommendation, horse, settings, currentBlanketId, setCurrentBlanketId, otherWearer }) {
   const showCombinedWeight = settings?.liner?.showCombinedWeight !== false;
   const showLiner = recommendation.recommendedLiner && showCombinedWeight;
   const weightLabels = {
@@ -83,7 +83,7 @@ export default memo(function RecommendationCard({ recommendation, horse, setting
                   <Check className="w-4 h-4" /> Wearing {recommendation.recommendedBlanket.name}
                   {showLiner && ` + ${recommendation.recommendedLiner.name}`}
                 </span>
-              : `Use ${weightLabels[recommendation.weightNeeded]}${showLiner ? ` + ${recommendation.recommendedLiner.name}` : ''}`}
+              : `Use ${weightLabels[recommendation.weightNeeded]}${showLiner ? ` + ${recommendation.recommendedLiner.name}` : ''}${otherWearer ? ` (on ${otherWearer} now)` : ''}`}
           </button>
         )}
       </div>
