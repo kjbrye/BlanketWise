@@ -100,6 +100,19 @@ npm install
 npm run dev
 ```
 
+Run the tests with `npm test`.
+
+## Notifications Setup
+
+The `daily-blanket-notification` edge function sends daily summaries, blanket change alerts and severe weather alerts. Users need a saved location to receive them.
+
+1. Run the SQL files in `supabase/migrations/` (needed before deploying the function).
+2. Deploy: `supabase functions deploy daily-blanket-notification --no-verify-jwt` (the function checks its own secret).
+3. Set the `ONESIGNAL_APP_ID`, `ONESIGNAL_REST_API_KEY` and `CRON_SECRET` function secrets.
+4. Schedule a POST to it **every hour** (`0 * * * *`) with the header `Authorization: Bearer <CRON_SECRET>`. Each user's local time decides what gets sent.
+
+The older `daily-notifications` function has been replaced. If it is deployed or scheduled, remove it so users don't get two summaries.
+
 ## Tech Stack
 
 - **React 18** - UI framework

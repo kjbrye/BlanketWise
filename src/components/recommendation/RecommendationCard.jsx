@@ -44,7 +44,7 @@ export default memo(function RecommendationCard({ recommendation, horse, setting
         )}
         <p className="text-white/75 text-sm mt-2">
           for {horse.name} • {showLiner
-            ? `${recommendation.gramsNeeded + recommendation.recommendedLiner.grams}g combined`
+            ? `${recommendation.combinedGrams}g combined`
             : `${recommendation.gramsNeeded}g fill`}
           {recommendation.needsWaterproof && " • Waterproof"}
         </p>

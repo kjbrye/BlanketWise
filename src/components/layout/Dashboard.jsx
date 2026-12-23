@@ -4,7 +4,7 @@ import { Check, AlertTriangle, RefreshCw, Loader2 } from 'lucide-react';
 import { WeatherBar } from '../weather';
 import { RecommendationCard, DailySchedule } from '../recommendation';
 import { HorseIcon, ClipperIcon, WeatherIcon } from '../icons';
-import { getRecommendation, getDailySchedule } from '../../utils/recommendation';
+import { getRecommendation, getDailySchedule, getSuggestableBlankets } from '../../utils/recommendation';
 
 // Map recommendation weights to short labels
 const recLabels = { none: "None", sheet: "Sheet", light: "Light", medium: "Med", heavy: "Heavy" };
@@ -12,7 +12,7 @@ const recLabels = { none: "None", sheet: "Sheet", light: "Light", medium: "Med",
 export default function Dashboard({
   horses, activeHorseId, setActiveHorseId,
   blankets, liners = [], onSetHorseBlanket,
-  weather, forecast = [], settings, location,
+  weather, forecast = [], daySchedule = [], settings, location,
   weatherLoading, weatherError, lastUpdated, onRefresh, onLocationClick,
   horsesLoading = false, blanketsLoading = false
 }) {
@@ -35,17 +35,10 @@ export default function Dashboard({
     ? [currentBlanket, ...blankets.slice(0, 2)]
     : firstBlankets;
 
-  // Only suggest blankets that aren't on another horse, unless they all are.
-  // The horse's own blanket goes first so it wins ties.
-  const suggestableBlankets = useMemo(() => {
-    const wornByOther = (b) =>
-      b.currentlyOnHorseId !== activeHorse?.id && horses.some(h => h.id === b.currentlyOnHorseId);
-    const isOwn = (b) => b.currentlyOnHorseId === activeHorse?.id;
-    const free = blankets.filter(b => !wornByOther(b));
-    return free.length > 0
-      ? [...free.filter(isOwn), ...free.filter(b => !isOwn(b))]
-      : blankets;
-  }, [blankets, horses, activeHorse]);
+  const suggestableBlankets = useMemo(
+    () => getSuggestableBlankets(blankets, horses, activeHorse?.id),
+    [blankets, horses, activeHorse]
+  );
 
   // Memoize expensive recommendation calculations (must be called before conditional returns)
   const recommendation = useMemo(
@@ -54,25 +47,17 @@ export default function Dashboard({
   );
 
   const schedule = useMemo(
-    () => activeHorse ? getDailySchedule(weather, activeHorse, settings, blankets, liners) : [],
-    [weather, activeHorse, settings, blankets, liners]
+    () => activeHorse ? getDailySchedule(daySchedule, activeHorse, settings, blankets, liners) : [],
+    [daySchedule, activeHorse, settings, blankets, liners]
   );
 
-  // Compute recommendations for each forecast day based on high temp
+  // Recommend separately for each day's high and the low of the night after it
   const forecastWithRecs = useMemo(() => {
     if (!activeHorse) return [];
-    return forecast.map(day => {
-      const dayWeather = {
-        ...weather,
-        temp: day.high,
-        feelsLike: day.high - 4,
-        precipChance: day.precipChance || 0,
-        condition: day.condition
-      };
-      const rec = getRecommendation(dayWeather, activeHorse, settings, blankets, liners);
-      return { ...day, rec: recLabels[rec.weightNeeded] };
-    });
-  }, [forecast, weather, activeHorse, settings, blankets, liners]);
+    const recFor = (conditions) =>
+      recLabels[getRecommendation(conditions, activeHorse, settings, blankets, liners).weightNeeded];
+    return forecast.map(day => ({ ...day, dayRec: recFor(day.daytime), nightRec: recFor(day.night) }));
+  }, [forecast, activeHorse, settings, blankets, liners]);
 
   // Find upcoming cold snap for weather alert
   const coldDay = forecast.find(day => day.low <= 20);
@@ -236,7 +221,13 @@ export default function Dashboard({
             {/* Today's Schedule */}
             <div>
               <h3 className="text-sm font-medium text-[#6B5344] mb-3">Today's Schedule</h3>
-              <DailySchedule schedule={schedule} />
+              {schedule.length > 0 ? (
+                <DailySchedule schedule={schedule} />
+              ) : (
+                <div className="bg-white rounded-xl border border-[rgba(139,69,19,0.1)] py-8 text-center text-[#6B5344] text-sm">
+                  {weatherLoading ? <Loader2 className="w-5 h-5 mx-auto animate-spin" /> : 'Schedule unavailable'}
+                </div>
+              )}
             </div>
 
             {/* 7-Day Forecast */}
@@ -244,7 +235,7 @@ export default function Dashboard({
               <h3 className="text-sm font-medium text-[#6B5344] mb-3">7-Day Outlook</h3>
               <div className="bg-white rounded-xl border border-[rgba(139,69,19,0.1)] overflow-x-auto">
                 {forecastWithRecs.length > 0 ? (
-                  <div className="grid grid-cols-7 divide-x divide-[rgba(139,69,19,0.1)] min-w-[420px]">
+                  <div className="grid grid-cols-7 divide-x divide-[rgba(139,69,19,0.1)] min-w-[560px]">
                     {forecastWithRecs.map((day, i) => (
                       <div
                         key={day.day}
@@ -255,7 +246,8 @@ export default function Dashboard({
                           <WeatherIcon condition={day.condition} className="w-5 h-5" />
                         </div>
                         <div className="text-xs font-medium text-[#5C4033]">{day.high}°/{day.low}°</div>
-                        <div className="text-[10px] text-[#8B4513] mt-1">{day.rec}</div>
+                        <div className="text-[10px] text-[#8B4513] mt-1">Day: {day.dayRec}</div>
+                        <div className="text-[10px] text-[#8B4513]">Night: {day.nightRec}</div>
                       </div>
                     ))}
                   </div>

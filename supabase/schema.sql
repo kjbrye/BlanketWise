@@ -29,6 +29,7 @@ create table user_settings (
   notifications_blanket_change boolean default true,
   notifications_severe_weather boolean default true,
   notifications_daily_summary boolean default false,
+  daily_summary_time text default '6:00 AM',  -- Local to the user's location
   show_confidence boolean default false,
   current_blanket_id uuid,  -- Stores the user's currently selected blanket for UI
   location_lat decimal,
@@ -89,6 +90,18 @@ create table liners (
 );
 
 -- =============================================================================
+-- NOTIFICATION STATE TABLE (what each user was last told, to avoid repeats)
+-- Only the notification job uses it, so it has RLS on and no policies.
+-- =============================================================================
+create table notification_state (
+  user_id uuid references auth.users on delete cascade not null,
+  key text not null,
+  value text not null,
+  sent_at timestamp with time zone not null default now(),
+  primary key (user_id, key)
+);
+
+-- =============================================================================
 -- ENABLE ROW LEVEL SECURITY
 -- =============================================================================
 alter table profiles enable row level security;
@@ -96,6 +109,7 @@ alter table user_settings enable row level security;
 alter table horses enable row level security;
 alter table blankets enable row level security;
 alter table liners enable row level security;
+alter table notification_state enable row level security;
 
 -- =============================================================================
 -- RLS POLICIES - PROFILES
