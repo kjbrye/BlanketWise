@@ -106,16 +106,13 @@ function AuthenticatedApp() {
     }
   }, [horses, activeHorseId]);
 
-  // Set default current blanket when blankets load (only if not already persisted)
+  // Replace the current blanket if it no longer exists.
+  // A null currentBlanketId means "not wearing a blanket", so leave it alone.
   useEffect(() => {
-    // Wait for settings to load before setting defaults to avoid overwriting persisted value
+    // Wait for settings to load to avoid overwriting persisted value
     if (settingsLoading) return;
 
-    if (blankets.length > 0 && !currentBlanketId) {
-      // Check if persisted blanket still exists, otherwise use first blanket
-      const inUse = blankets.find(b => b.status === 'in-use');
-      setCurrentBlanketId(inUse?.id || blankets[0]?.id);
-    } else if (currentBlanketId && blankets.length > 0) {
+    if (currentBlanketId && blankets.length > 0) {
       // Verify persisted blanket still exists
       const blanketExists = blankets.some(b => b.id === currentBlanketId);
       if (!blanketExists) {

@@ -48,7 +48,7 @@ function getWeightCategory(grams) {
 }
 
 // Blanket Card Component
-function BlanketCard({ blanket, pairedLiner, isInUse, onUpdate, onDelete, onSetInUse }) {
+function BlanketCard({ blanket, pairedLiner, isInUse, onUpdate, onDelete, onToggleInUse }) {
   const [isEditing, setIsEditing] = useState(false);
   const [editName, setEditName] = useState(blanket.name);
   const [editGrams, setEditGrams] = useState(blanket.grams);
@@ -278,14 +278,14 @@ function BlanketCard({ blanket, pairedLiner, isInUse, onUpdate, onDelete, onSetI
       {/* Actions */}
       {!isEditing && (
         <button
-          onClick={onSetInUse}
+          onClick={onToggleInUse}
           className={`w-full py-3 rounded-xl font-semibold transition-colors ${
             isInUse
               ? 'bg-[#E89B3C]/20 text-[#E89B3C] border-2 border-[#E89B3C]'
               : 'bg-[#8B4513] text-white hover:bg-[#5C4033]'
           }`}
         >
-          {isInUse ? 'Currently In Use' : 'Mark as In Use'}
+          {isInUse ? 'In Use – Tap to Take Off' : 'Mark as In Use'}
         </button>
       )}
     </div>
@@ -896,7 +896,7 @@ export default function BlanketInventory({
             isInUse={blanket.id === currentBlanketId}
             onUpdate={(updates) => handleUpdateBlanket(blanket.id, updates)}
             onDelete={() => handleDeleteBlanket(blanket.id)}
-            onSetInUse={() => setCurrentBlanketId(blanket.id)}
+            onToggleInUse={() => setCurrentBlanketId(blanket.id === currentBlanketId ? null : blanket.id)}
           />
         ))}
       </div>
