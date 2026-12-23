@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '../supabase';
 import { useAuth } from '../components/auth';
 import { blanketFromDb, blanketToDb, blanketUpdatesToDb } from '../utils/caseConversion';
@@ -14,6 +14,7 @@ export function useBlankets() {
   const [blankets, setBlankets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const horseBlanketQueueRef = useRef(Promise.resolve());
 
   // Fetch blankets from database
   const fetchBlankets = useCallback(async () => {
@@ -163,14 +164,53 @@ export function useBlankets() {
     setBlankets(prev => prev.filter(b => b.id !== blanketId));
   };
 
-  // Set blanket as currently on a specific horse
-  const setBlanketOnHorse = async (blanketId, horseId) => {
-    await updateBlanket(blanketId, { currentlyOnHorseId: horseId });
+  // Set which blanket a horse is wearing (null = not wearing a blanket).
+  // A horse wears one blanket at a time, and a blanket is on one horse at a time.
+  const applyHorseBlanket = async (horseId, blanketId) => {
+    if (!user) throw new Error('Must be logged in');
+
+    // Check rate limit
+    const { allowed, retryAfter } = checkRateLimit('mutation', user.id);
+    if (!allowed) {
+      throw new Error(`Too many requests. Please try again in ${retryAfter} seconds.`);
+    }
+    recordOperation('mutation', user.id);
+
+    // Take off whatever the horse is wearing now
+    let takeOff = supabase
+      .from('blankets')
+      .update({ currently_on_horse_id: null })
+      .eq('user_id', user.id)
+      .eq('currently_on_horse_id', horseId);
+    if (blanketId) takeOff = takeOff.neq('id', blanketId);
+    const { error: takeOffError } = await takeOff;
+    if (takeOffError) throw takeOffError;
+
+    setBlankets(prev => prev.map(b =>
+      b.currentlyOnHorseId === horseId && b.id !== blanketId
+        ? { ...b, currentlyOnHorseId: null, status: 'available' }
+        : b
+    ));
+
+    if (!blanketId) return;
+
+    const { error: putOnError } = await supabase
+      .from('blankets')
+      .update({ currently_on_horse_id: horseId })
+      .eq('id', blanketId)
+      .eq('user_id', user.id);
+    if (putOnError) throw putOnError;
+
+    setBlankets(prev => prev.map(b =>
+      b.id === blanketId ? { ...b, currentlyOnHorseId: horseId, status: 'in-use' } : b
+    ));
   };
 
-  // Remove blanket from horse (set to available)
-  const removeBlanketFromHorse = async (blanketId) => {
-    await updateBlanket(blanketId, { currentlyOnHorseId: null, status: 'available' });
+  // Run changes one at a time so quick taps can't leave a horse in two blankets
+  const setHorseBlanket = (horseId, blanketId) => {
+    const run = horseBlanketQueueRef.current.then(() => applyHorseBlanket(horseId, blanketId));
+    horseBlanketQueueRef.current = run.catch(() => {});
+    return run;
   };
 
   return {
@@ -180,8 +220,7 @@ export function useBlankets() {
     addBlanket,
     updateBlanket,
     deleteBlanket,
-    setBlanketOnHorse,
-    removeBlanketFromHorse,
+    setHorseBlanket,
     refetch: fetchBlankets,
   };
 }

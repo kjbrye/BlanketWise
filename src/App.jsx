@@ -55,6 +55,7 @@ function AuthenticatedApp() {
     addBlanket,
     updateBlanket,
     deleteBlanket,
+    setHorseBlanket,
   } = useBlankets();
 
   const {
@@ -74,11 +75,15 @@ function AuthenticatedApp() {
   // Local state for UI selections (not persisted to DB)
   const [activeHorseId, setActiveHorseId] = useState(null);
 
-  // Current blanket selection is persisted via settings
-  const currentBlanketId = settings.currentBlanketId;
-  const setCurrentBlanketId = useCallback((blanketId) => {
-    updateSettings({ currentBlanketId: blanketId });
-  }, [updateSettings]);
+  // Record which blanket a horse is wearing (null = not wearing a blanket)
+  const handleSetHorseBlanket = async (horseId, blanketId) => {
+    try {
+      await setHorseBlanket(horseId, blanketId);
+    } catch (err) {
+      console.error('Failed to change blanket:', err);
+      alert('Failed to change blanket. Please try again.');
+    }
+  };
 
   // Weather state (stays local - API driven)
   const [weather, setWeather] = useState(defaultWeather);
@@ -105,21 +110,6 @@ function AuthenticatedApp() {
       setActiveHorseId(horses[0].id);
     }
   }, [horses, activeHorseId]);
-
-  // Replace the current blanket if it no longer exists.
-  // A null currentBlanketId means "not wearing a blanket", so leave it alone.
-  useEffect(() => {
-    // Wait for settings to load to avoid overwriting persisted value
-    if (settingsLoading) return;
-
-    if (currentBlanketId && blankets.length > 0) {
-      // Verify persisted blanket still exists
-      const blanketExists = blankets.some(b => b.id === currentBlanketId);
-      if (!blanketExists) {
-        setCurrentBlanketId(blankets[0]?.id || null);
-      }
-    }
-  }, [blankets, currentBlanketId, setCurrentBlanketId, settingsLoading]);
 
   // Fetch weather data
   const loadWeather = useCallback(async (lat, lng, showLoading = true) => {
@@ -260,8 +250,7 @@ function AuthenticatedApp() {
               setActiveHorseId={setActiveHorseId}
               blankets={blankets}
               liners={liners}
-              currentBlanketId={currentBlanketId}
-              setCurrentBlanketId={setCurrentBlanketId}
+              onSetHorseBlanket={handleSetHorseBlanket}
               weather={weather}
               forecast={forecast}
               settings={settings}
@@ -298,8 +287,8 @@ function AuthenticatedApp() {
               <BlanketInventory
                 blankets={blankets}
                 liners={liners}
-                currentBlanketId={currentBlanketId}
-                setCurrentBlanketId={setCurrentBlanketId}
+                horses={horses}
+                onSetHorseBlanket={handleSetHorseBlanket}
                 onAddBlanket={addBlanket}
                 onUpdateBlanket={updateBlanket}
                 onDeleteBlanket={deleteBlanket}
