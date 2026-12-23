@@ -54,7 +54,22 @@ export default memo(function RecommendationCard({ recommendation, horse, setting
       <div className="p-4 sm:p-6">
         <p className="text-[#6B5344] leading-relaxed mb-6 text-sm sm:text-base">{recommendation.reasoning}</p>
 
-        {recommendation.recommendedBlanket && (
+        {recommendation.weightNeeded === 'none' ? (
+          <button
+            onClick={() => setCurrentBlanketId(null)}
+            className={`w-full py-3 min-h-[44px] rounded-xl font-medium transition-colors text-sm sm:text-base ${
+              !currentBlanketId
+                ? "bg-[#9CAF88]/15 text-[#6B8E5C] border border-[#9CAF88]"
+                : "bg-[#8B4513] text-white hover:bg-[#5C4033]"
+            }`}
+          >
+            {!currentBlanketId
+              ? <span className="flex items-center justify-center gap-2">
+                  <Check className="w-4 h-4" /> Not wearing a blanket
+                </span>
+              : 'Take Blanket Off'}
+          </button>
+        ) : recommendation.recommendedBlanket && (
           <button
             onClick={() => setCurrentBlanketId(recommendation.recommendedBlanket.id)}
             className={`w-full py-3 min-h-[44px] rounded-xl font-medium transition-colors text-sm sm:text-base ${
