@@ -1,6 +1,5 @@
 // supabase/functions/send-notification/index.ts
 // This function sends individual notifications via OneSignal
-// Called by other functions (daily-notifications, daily-blanket-notification)
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
@@ -74,7 +73,7 @@ Deno.serve(async (req) => {
   const cronSecret = Deno.env.get('CRON_SECRET')
 
   if (authHeader !== `Bearer ${SUPABASE_SERVICE_ROLE_KEY}` &&
-      authHeader !== `Bearer ${cronSecret}`) {
+      !(cronSecret && authHeader === `Bearer ${cronSecret}`)) {
     return new Response(
       JSON.stringify({ error: 'Unauthorized' }),
       { status: 401, headers: { 'Content-Type': 'application/json' } }

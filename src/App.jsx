@@ -88,6 +88,7 @@ function AuthenticatedApp() {
   // Weather state (stays local - API driven)
   const [weather, setWeather] = useState(defaultWeather);
   const [forecast, setForecast] = useState([]);
+  const [daySchedule, setDaySchedule] = useState([]);
   const [weatherLoading, setWeatherLoading] = useState(true);
   const [weatherError, setWeatherError] = useState(null);
   const [lastUpdated, setLastUpdated] = useState(null);
@@ -119,9 +120,10 @@ function AuthenticatedApp() {
     setWeatherError(null);
 
     try {
-      const { current, forecast: forecastData } = await fetchWeather(lat, lng);
+      const { current, schedule, forecast: forecastData } = await fetchWeather(lat, lng);
       setWeather(current);
       setForecast(forecastData);
+      setDaySchedule(schedule);
       setLastUpdated(new Date());
     } catch (err) {
       console.error('Failed to fetch weather:', err);
@@ -253,6 +255,7 @@ function AuthenticatedApp() {
               onSetHorseBlanket={handleSetHorseBlanket}
               weather={weather}
               forecast={forecast}
+              daySchedule={daySchedule}
               settings={settings}
               location={location}
               weatherLoading={weatherLoading}

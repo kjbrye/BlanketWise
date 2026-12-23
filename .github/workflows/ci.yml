@@ -28,6 +28,9 @@ jobs:
         run: npm audit --audit-level=high
         continue-on-error: true
 
+      - name: Run tests
+        run: npm test
+
       - name: Build application
         run: npm run build
         env:
