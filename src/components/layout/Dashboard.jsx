@@ -167,7 +167,7 @@ export default function Dashboard({
               <span className="text-sm text-[#6B5344]">Recommendations for:</span>
               <select
                 value={activeHorseId}
-                onChange={(e) => setActiveHorseId(parseInt(e.target.value))}
+                onChange={(e) => setActiveHorseId(e.target.value)}
                 className="px-3 py-2 min-h-[44px] rounded-lg border border-[rgba(139,69,19,0.2)] focus:border-[#D4A84B] focus:outline-none bg-white text-sm font-medium text-[#5C4033]"
               >
                 {horses.map(horse => (

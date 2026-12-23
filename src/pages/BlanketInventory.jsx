@@ -564,7 +564,7 @@ function LinerCard({ liner, blankets, onUpdate, onDelete, onPair }) {
         <div className="flex gap-2">
           <select
             value={liner.pairedWithBlanketId || ''}
-            onChange={(e) => onPair(e.target.value ? parseInt(e.target.value) : null)}
+            onChange={(e) => onPair(e.target.value || null)}
             className="flex-1 px-3 py-2 rounded-lg border border-[rgba(139,69,19,0.3)] focus:border-[#D4A84B] focus:outline-none text-sm"
           >
             <option value="">No blanket (unpaired)</option>
