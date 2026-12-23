@@ -12,8 +12,8 @@ interface Horse {
   id: string
   user_id: string
   name: string
-  location_lat: number
-  location_lon: number
+  location_lat: number | null
+  location_lon: number | null
   clip_status: string
   age_category: string
 }
@@ -24,6 +24,11 @@ interface Blanket {
   name: string
   grams: number
   waterproof: boolean
+}
+
+interface UserSettings {
+  user_id: string
+  notifications_daily_summary: boolean
 }
 
 interface WeatherData {
@@ -215,22 +220,50 @@ Deno.serve(async (req) => {
   try {
     console.log('Starting daily blanket notification job...')
 
-    // Get all horses
-    const { data: horses, error: horsesError } = await supabase
-      .from('horses')
-      .select('id, user_id, name, location_lat, location_lon, clip_status, age_category')
+    // Step 1: Get users who have daily summary notifications enabled
+    const { data: userSettings, error: settingsError } = await supabase
+      .from('user_settings')
+      .select('user_id')
+      .eq('notifications_daily_summary', true)
 
-    if (horsesError) throw horsesError
-    if (!horses || horses.length === 0) {
-      return new Response(JSON.stringify({ message: 'No horses found' }), {
+    if (settingsError) throw settingsError
+    
+    if (!userSettings || userSettings.length === 0) {
+      console.log('No users have daily summary notifications enabled')
+      return new Response(JSON.stringify({ 
+        success: true, 
+        message: 'No users have daily notifications enabled',
+        notificationsSent: 0 
+      }), {
         headers: { 'Content-Type': 'application/json' }
       })
     }
 
-    // Get all blankets
+    const enabledUserIds = userSettings.map(s => s.user_id)
+    console.log(`Found ${enabledUserIds.length} users with notifications enabled`)
+
+    // Step 2: Get horses for those users only
+    const { data: horses, error: horsesError } = await supabase
+      .from('horses')
+      .select('id, user_id, name, location_lat, location_lon, clip_status, age_category')
+      .in('user_id', enabledUserIds)
+
+    if (horsesError) throw horsesError
+    if (!horses || horses.length === 0) {
+      return new Response(JSON.stringify({ 
+        success: true,
+        message: 'No horses found for users with notifications enabled',
+        notificationsSent: 0 
+      }), {
+        headers: { 'Content-Type': 'application/json' }
+      })
+    }
+
+    // Step 3: Get all blankets for those users
     const { data: allBlankets, error: blanketsError } = await supabase
       .from('blankets')
       .select('id, user_id, name, grams, waterproof')
+      .in('user_id', enabledUserIds)
 
     if (blanketsError) throw blanketsError
 
@@ -238,9 +271,17 @@ Deno.serve(async (req) => {
 
     let successCount = 0
     let errorCount = 0
+    let skippedCount = 0
 
     for (const horse of horses) {
       try {
+        // Skip horses without location data
+        if (horse.location_lat === null || horse.location_lon === null) {
+          console.log(`Skipping ${horse.name}: missing location data`)
+          skippedCount++
+          continue
+        }
+
         // Get this user's blankets
         const userBlankets = (allBlankets || []).filter(b => b.user_id === horse.user_id)
         
@@ -277,6 +318,7 @@ Deno.serve(async (req) => {
       JSON.stringify({
         success: true,
         notificationsSent: successCount,
+        skipped: skippedCount,
         errors: errorCount
       }),
       { headers: { 'Content-Type': 'application/json' } }
