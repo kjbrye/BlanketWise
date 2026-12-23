@@ -67,6 +67,7 @@ create table blankets (
   name text not null,
   grams integer default 0,
   waterproof boolean default true,
+  has_neck_rug boolean default false,
   color text default '#9CAF88',
   currently_on_horse_id uuid references horses(id) on delete set null,
   created_at timestamp with time zone default now(),

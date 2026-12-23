@@ -84,6 +84,7 @@ export const blanketSchema = z.object({
     .min(0, 'Weight cannot be negative')
     .max(500, 'Weight seems too high (max 500g)'),
   waterproof: z.boolean().optional(),
+  hasNeckRug: z.boolean().optional(),
   color: z
     .string()
     .regex(/^#[0-9A-Fa-f]{6}$/, 'Color must be a valid hex color')

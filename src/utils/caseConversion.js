@@ -70,6 +70,7 @@ export function blanketFromDb(dbBlanket) {
     name: dbBlanket.name,
     grams: dbBlanket.grams,
     waterproof: dbBlanket.waterproof,
+    hasNeckRug: dbBlanket.has_neck_rug ?? false,
     color: dbBlanket.color,
     status: dbBlanket.currently_on_horse_id ? 'in-use' : 'available',
     currentlyOnHorseId: dbBlanket.currently_on_horse_id,
@@ -85,6 +86,7 @@ export function blanketToDb(blanket, userId) {
     name: blanket.name,
     grams: blanket.grams ?? 0,
     waterproof: blanket.waterproof ?? true,
+    has_neck_rug: blanket.hasNeckRug ?? false,
     color: blanket.color || '#9CAF88',
     currently_on_horse_id: blanket.currentlyOnHorseId || null,
   };
@@ -98,6 +100,7 @@ export function blanketUpdatesToDb(updates) {
   if (updates.name !== undefined) dbUpdates.name = updates.name;
   if (updates.grams !== undefined) dbUpdates.grams = updates.grams;
   if (updates.waterproof !== undefined) dbUpdates.waterproof = updates.waterproof;
+  if (updates.hasNeckRug !== undefined) dbUpdates.has_neck_rug = updates.hasNeckRug;
   if (updates.color !== undefined) dbUpdates.color = updates.color;
   if (updates.currentlyOnHorseId !== undefined) {
     dbUpdates.currently_on_horse_id = updates.currentlyOnHorseId;
